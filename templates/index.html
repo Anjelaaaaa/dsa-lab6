@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Балансировщик нагрузки</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f8fafc;
+            color: #334155;
+            line-height: 1.6;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 30px 0;
+        }
+        
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 8px;
+        }
+        
+        .header p {
+            color: #64748b;
+            font-size: 1.1rem;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 1px solid #e2e8f0;
+        }
+        
+        .card h2 {
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 20px;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .stat {
+            text-align: center;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        
+        .stat-number {
+            font-size: 1.8rem;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 4px;
+        }
+        
+        .stat-label {
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+        
+        .form-group {
+            margin-bottom: 16px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #374151;
+        }
+        
+        input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #2563eb;
+        }
+        
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+        
+        .instances-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .instance-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border-left: 4px solid #10b981;
+        }
+        
+        .instance-item.inactive {
+            border-left-color: #ef4444;
+        }
+        
+        .instance-info h3 {
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+        
+        .instance-info p {
+            color: #64748b;
+            font-size: 0.9rem;
+        }
+        
+        .status {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+        
+        .status-active {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        
+        .status-inactive {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 12px;
+            align-items: end;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+            margin-bottom: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Балансировщик нагрузки</h1>
+            <p>Система балансировки Round Robin</p>
+        </div>
+
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-number" id="totalInstances">{{ total_instances }}</div>
+                <div class="stat-label">Всего инстансов</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number" id="activeInstances">{{ active_instances }}</div>
+                <div class="stat-label">Активных инстансов</div>
+            </div>
+            <div class="stat">
+                <div class="stat-number" id="inactiveInstances">{{ total_instances - active_instances }}</div>
+                <div class="stat-label">Неактивных инстансов</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Добавить инстанс</h2>
+            <form id="addInstanceForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="ip">IP адрес</label>
+                        <input type="text" id="ip" name="ip" value="127.0.0.1" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="port">Порт</label>
+                        <input type="number" id="port" name="port" min="1" max="65535" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Добавить инстанс</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Управляемые инстансы</h2>
+            <div id="instancesList" class="instances-list">
+                {% for instance in instances %}
+                <div class="instance-item {% if not instance.active %}inactive{% endif %}">
+                    <div class="instance-info">
+                        <h3>{{ instance.ip }}:{{ instance.port }}</h3>
+                        <p>{% if instance.active %}Инстанс работает{% else %}Инстанс недоступен{% endif %}</p>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <span class="status {% if instance.active %}status-active{% else %}status-inactive{% endif %}">
+                            {% if instance.active %}АКТИВЕН{% else %}НЕАКТИВЕН{% endif %}
+                        </span>
+                        <button onclick="removeInstance({{ loop.index0 }})" class="btn btn-danger">Удалить</button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('addInstanceForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            
+            try {
+                const response = await fetch('/add_instance', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                
+                if (data.message) {
+                    alert(data.message);
+                    e.target.reset();
+                    window.location.reload();
+                } else {
+                    alert('Ошибка: ' + data.error);
+                }
+            } catch (error) {
+                alert('Ошибка: ' + error);
+            }
+        });
+
+        async function removeInstance(index) {
+            if (!confirm('Вы уверены, что хотите удалить этот инстанс?')) return;
+            
+            try {
+                const formData = new FormData();
+                formData.append('index', index);
+                
+                const response = await fetch('/remove_instance', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                
+                if (data.message) {
+                    alert(data.message);
+                    window.location.reload();
+                } else {
+                    alert('Ошибка: ' + data.error);
+                }
+            } catch (error) {
+                alert('Ошибка: ' + error);
+            }
+        }
+
+        setInterval(() => {
+            window.location.reload();
+        }, 10000);
+    </script>
+</body>
+</html>
